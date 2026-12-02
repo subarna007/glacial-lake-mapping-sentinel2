@@ -17,6 +17,7 @@
 \usepackage{titlesec}
 \usepackage{fancyhdr}
 \usepackage{lastpage}
+\usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={Mapping glacial lakes in the central Himalaya with Sentinel-2: a spatially held-out comparison of a U-Net and water-index thresholds, with a case study of the Lende-Bhotekoshi floods},pdfauthor={Subarna Dahal},pdfsubject={Preprint},pdfkeywords={glacial lakes, GLOF, Sentinel-2, U-Net, Himalaya, Nepal}}
 
@@ -63,7 +64,7 @@
 
 \textbf{Results.} On 160 test tiles (1,049\kmsq) the U-Net reached a pixel IoU of 0.669 (95\% bootstrap interval 0.582--0.737) against 0.490 (0.414--0.570) for NDWI and 0.039 for MNDWI, and found 70.6\% of the 170 test lakes against 45.9\% for NDWI. The gain was largest for lakes of 0.02--0.1\kmsq{} (80.5\% against 50.6\%). The U-Net also produced more water bodies with no matching label (11.5 per 100\kmsq{} against 0.3). In the Lende area, total lake area stayed between 18.5 and 21.0\kmsq{} from 2017 to 2024 and four of the five largest lakes changed by less than 2\%, while one lake near 28.48\,N, 85.74\,E grew every year, from 0.43 to 0.73\kmsq{} (+69\%). No usable cloud-free scene existed between 12 August and 1 October 2026, a seven-week gap that spans the second flood. The 2025 autumn composite failed a band check and was excluded.
 
-\textbf{Conclusions.} A U-Net trained on an existing inventory transfers to unseen parts of the Himalaya and finds clearly more lakes than an index threshold, mostly medium-sized ones. For flood warning, however, the limiting factor in this valley is not the classifier but monsoon cloud: optical images were simply not available when the 2026 flood happened. Combining the optical model with radar (Sentinel-1) is the obvious next step.
+\textbf{Conclusions.} A U-Net trained on an existing inventory transfers to unseen parts of the Himalaya and finds clearly more lakes than an index threshold, mostly medium-sized ones. For flood warning, however, the limiting factor in this valley is not the classifier but monsoon cloud: optical images were simply not available when the 2026 flood happened, and that flood was in any case triggered by a rock and ice collapse rather than a lake. Combining the optical model with radar (Sentinel-1) is the obvious next step.
 
 \textbf{Keywords:} glacial lakes; GLOF; Sentinel-2; semantic segmentation; U-Net; NDWI; Himalaya; Nepal; Bhotekoshi\par
 }
@@ -71,7 +72,7 @@
 
 \section{Introduction}
 
-Glacial lakes in High Mountain Asia have grown in number and size as glaciers retreat \cite{shugar2020,wang2020}. When the moraine or ice that holds such a lake fails, the outburst flood (GLOF) can travel tens of kilometres downstream within an hour. The Bhotekoshi--Trishuli corridor north of Kathmandu is a clear example. On 8 July 2025 a flood from a supraglacial lake on a glacier in Gyirong county, Tibet, came down the Lende river, destroyed the Friendship Bridge at Rasuwagadhi and damaged roads and infrastructure downstream \cite{icimod2025}. On 26 August 2026 the same valley flooded again; early assessments point to an ice avalanche that dammed the Lende near the border and then broke through \cite{icimod2026}. Both times there was almost no warning in Nepal.
+Glacial lakes in High Mountain Asia have grown in number and size as glaciers retreat \cite{shugar2020,wang2020}. When the moraine or ice that holds such a lake fails, the outburst flood (GLOF) can travel tens of kilometres downstream within an hour. The Bhotekoshi--Trishuli corridor north of Kathmandu is a clear example. On 8 July 2025 a supraglacial lake on the Purepu Glacier in Gyirong county, Tibet, about 36\,km north of the border, drained suddenly, and the flood came down the Lende river, destroyed the Friendship Bridge at Rasuwagadhi and damaged roads and infrastructure downstream \cite{icimod2025}. On 26 August 2026 the same valley flooded again. This time the cause was not a glacial lake: ICIMOD's assessment concluded that a mass of rock and glacier ice broke away from the Langtang Lirung massif on the Nepali side, entered the Lende and temporarily blocked it before the flood was released \cite{icimod2026,icimod2026b}. Both times there was almost no warning in Nepal.
 
 The source areas of such floods are high, remote and often across a border, so they are rarely visited. Satellites are the realistic way to watch them. Sentinel-2 images every point of the Himalaya every five days at 10\,m resolution and is free \cite{drusch2012}. The standard way to map lakes in these images is a threshold on a water index such as NDWI \cite{mcfeeters1996} or MNDWI \cite{xu2006}. Thresholds are simple and transparent, but in mountains they mistake terrain shadow for water and miss lakes that are frozen, covered in debris or full of sediment. Deep segmentation networks such as the U-Net \cite{ronneberger2015} can use the shape and surroundings of a lake as well as its colour, and several studies have applied them to glacial lakes \cite{qayyum2020}. What is less often reported is how such a model does on mountains it has not seen, measured against an index threshold that is tuned fairly, and what it actually shows when pointed at a valley that has just flooded.
 
@@ -82,6 +83,12 @@ This paper asks two questions:
 \end{enumerate}
 
 The contributions are modest and practical: a fully reproducible pipeline that uses only free data and free computing, a spatially held-out comparison with confidence intervals, and an honest account of where optical monitoring of this valley breaks down.
+
+\section{Related work}
+
+\textbf{Glacial lake inventories.} Regional inventories of glacial lakes in High Mountain Asia are built from Landsat images, usually by thresholding a water index and then correcting the outlines by hand \cite{nie2017,wang2020,chen2021}. Hi-MAG, used here as labels, is one of these \cite{chen2021}, and ICIMOD has produced inventories of potentially dangerous lakes in the Koshi, Gandaki and Karnali basins, including their Tibetan headwaters \cite{bajracharya2020}. Such inventories show that lakes have grown since 1990 \cite{shugar2020,nie2017}, while the frequency of outburst floods from moraine-dammed lakes in the Himalaya has not clearly changed \cite{veh2019}. Hand correction is what makes these inventories reliable, and it is also what makes them slow to update.
+
+\textbf{Automated mapping.} Water-index thresholds are fast but confuse lakes with shadow, snow and ice in mountains, which is why most inventories are corrected by hand. Machine learning has been used to map supraglacial lakes on Antarctic ice from Sentinel-1 and Sentinel-2 \cite{dirscherl2020}, and deep segmentation networks have been applied to glacial lakes in high-resolution PlanetScope images \cite{qayyum2020} and to multisource stacks of optical, thermal, radar and elevation data in the Himalaya \cite{kaushik2022}. These studies mostly test on areas near or mixed with their training data. This paper keeps the inputs to free Sentinel-2 images, holds out whole longitude strips for testing, and tunes the index thresholds on the same labelled data as the network, so that the comparison is fair.
 
 \section{Data and study area}
 
@@ -165,8 +172,8 @@ The U-Net paid for its higher recall with more false lakes: 11.5 per 100\kmsq{} 
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.58\textwidth]{fig_examples.png}
-\caption{Six randomly chosen test tiles with lakes. Black areas in the image are pixels with no clear observation.}
+\includegraphics[width=0.82\textwidth,height=0.8\textheight,keepaspectratio]{fig_examples.png}
+\caption{Six randomly chosen test tiles with lakes. Columns: Sentinel-2 composite (true colour), Hi-MAG label, NDWI threshold and U-Net prediction; row labels give the tile centre. Black areas in the image are pixels with no clear observation.}
 \label{fig:examples}
 \end{figure}
 
@@ -197,7 +204,7 @@ The U-Net paid for its higher recall with more false lakes: 11.5 per 100\kmsq{} 
 
 \textbf{Cloud masks remove dark lakes.} A good share of the gaps in the composites sit on lakes. Sen2Cor sometimes labels dark water as cloud shadow, and after masking every scene the lake is simply missing. A mask designed for mountains, or one that does not drop pixels classed as shadow when the same pixel is water in other scenes, would recover these lakes for every method.
 
-\textbf{What this means for warnings.} The main lesson from the Lende case is not about the classifier. The 2026 flood happened in the middle of a seven-week period with no clear optical image, and the 2025 source was a short-lived summer lake that an autumn composite cannot show. Optical satellites are blind in the monsoon, which is when lakes are fullest and floods most likely.
+\textbf{What this means for warnings.} The main lesson from the Lende case is not about the classifier. The 2026 flood happened in the middle of a seven-week period with no clear optical image, and its trigger, a rock and ice collapse, is not something lake mapping could detect in any case; the 2025 source was a short-lived summer lake that an autumn composite cannot show. Optical satellites are blind in the monsoon, which is when lakes are fullest and floods most likely.
 
 \section{What can be explored next}
 \begin{itemize}
@@ -213,7 +220,7 @@ The U-Net paid for its higher recall with more false lakes: 11.5 per 100\kmsq{} 
 One training run with one seed; one label year; test strips in the central Himalaya only; lake-level scores from the first run counted predictions inside data gaps (fixed in the code, not yet re-run); the 2025 autumn composite was unusable; and nothing here has been checked on the ground.
 
 \section{Conclusion}
-A U-Net trained on an existing hand-checked inventory maps glacial lakes in unseen parts of the Himalaya clearly better than water-index thresholds, especially medium-sized lakes, at the cost of more false detections. Applied to the Lende and upper Bhotekoshi catchments, it gives stable outlines for the large lakes over eight years and points to two lakes that grew steadily. It could not have warned of either flood, because no clear optical image existed at the time. Monitoring that works in the monsoon will need radar.
+A U-Net trained on an existing hand-checked inventory maps glacial lakes in unseen parts of the Himalaya clearly better than water-index thresholds, especially medium-sized lakes, at the cost of more false detections. Applied to the Lende and upper Bhotekoshi catchments, it gives stable outlines for the large lakes over eight years and points to two lakes that grew steadily. It could not have warned of either flood: the 2025 source was a short-lived summer lake that an autumn composite cannot show, and the 2026 flood came from a rock and ice collapse during a seven-week period with no clear optical image. Monitoring that works in the monsoon will need radar.
 
 \section*{Data and code availability}
 Sentinel-2 data are free from the Copernicus programme via the Microsoft Planetary Computer. Hi-MAG is available from Zenodo (\url{https://zenodo.org/records/4275164}). All code, metrics, tables and figures are at \url{https://github.com/subarna007/glacial-lake-mapping-sentinel2}.
@@ -221,8 +228,9 @@ Sentinel-2 data are free from the Copernicus programme via the Microsoft Planeta
 \begin{thebibliography}{99}\small
 \bibitem{shugar2020} Shugar DH, Burr A, Haritashya UK, Kargel JS, Watson CS, Kennedy MC, et al. Rapid worldwide growth of glacial lakes since 1990. Nature Climate Change. 2020;10:939--945.
 \bibitem{wang2020} Wang X, Guo X, Yang C, Liu Q, Wei J, Zhang Y, et al. Glacial lake inventory of high-mountain Asia in 1990 and 2018 derived from Landsat images. Earth System Science Data. 2020;12:2169--2182.
-\bibitem{icimod2025} ICIMOD. Situation updates on the Rasuwa flood of 8 July 2025. International Centre for Integrated Mountain Development; 2025. \url{https://www.icimod.org}
-\bibitem{icimod2026} ICIMOD. Situation updates on the Bhotekoshi flood of 26 August 2026. International Centre for Integrated Mountain Development; 2026. \url{https://www.icimod.org}
+\bibitem{icimod2025} ICIMOD. Q\&A: the Gyirong--Rasuwa flood (includes the 8 July 2025 Purepu supraglacial lake flood). International Centre for Integrated Mountain Development; 2026. \url{https://www.icimod.org/kyirong-rasuwa-flood-2026-nepal-china-border/}
+\bibitem{icimod2026} ICIMOD. Major flash flood sweeps through Nepal's Rasuwa district, raising fears of further downstream flooding. Press release, 26 August 2026. \url{https://www.icimod.org/press-release/major-flash-flood-sweeps-through-nepals-rasuwa-district-raising-fears-of-further-downstream-flooding/}
+\bibitem{icimod2026b} ICIMOD. Second major Himalayan flood in seven weeks raises alarm over compounding mountain hazards. Press release, 2026. \url{https://www.icimod.org/press-releases/second-major-himalayan-flood-in-seven-weeks-raises-new-questions-about-mountain-risk/}
 \bibitem{drusch2012} Drusch M, Del Bello U, Carlier S, Colin O, Fernandez V, Gascon F, et al. Sentinel-2: ESA's optical high-resolution mission for GMES operational services. Remote Sensing of Environment. 2012;120:25--36.
 \bibitem{mcfeeters1996} McFeeters SK. The use of the Normalized Difference Water Index (NDWI) in the delineation of open water features. International Journal of Remote Sensing. 1996;17(7):1425--1432.
 \bibitem{xu2006} Xu H. Modification of normalised difference water index (NDWI) to enhance open water features in remotely sensed imagery. International Journal of Remote Sensing. 2006;27(14):3025--3033.
@@ -234,6 +242,11 @@ Sentinel-2 data are free from the Copernicus programme via the Microsoft Planeta
 \bibitem{he2016} He K, Zhang X, Ren S, Sun J. Deep residual learning for image recognition. In: CVPR 2016. p. 770--778.
 \bibitem{efron1993} Efron B, Tibshirani RJ. An introduction to the bootstrap. Chapman and Hall; 1993.
 \bibitem{torres2012} Torres R, Snoeij P, Geudtner D, Bibby D, Davidson M, Attema E, et al. GMES Sentinel-1 mission. Remote Sensing of Environment. 2012;120:9--24.
+\bibitem{nie2017} Nie Y, Sheng Y, Liu Q, Liu L, Liu S, Zhang Y, Song C. A regional-scale assessment of Himalayan glacial lake changes using satellite observations from 1990 to 2015. Remote Sensing of Environment. 2017;189:1--13.
+\bibitem{bajracharya2020} Bajracharya SR, Maharjan SB, Shrestha F, Sherpa TC, Wagle N, Shrestha AB. Inventory of glacial lakes and identification of potentially dangerous glacial lakes in the Koshi, Gandaki, and Karnali river basins of Nepal, the Tibet Autonomous Region of China, and India. ICIMOD and UNDP; 2020.
+\bibitem{veh2019} Veh G, Korup O, von Specht S, Ro{\ss}ner S, Walz A. Unchanged frequency of moraine-dammed glacial lake outburst floods in the Himalaya. Nature Climate Change. 2019;9:379--383.
+\bibitem{dirscherl2020} Dirscherl M, Dietz AJ, Kneisel C, Kuenzer C. Automated mapping of Antarctic supraglacial lakes using a machine learning approach. Remote Sensing. 2020;12(7):1203.
+\bibitem{kaushik2022} Kaushik S, Singh T, Joshi PK, Dietz AJ. Automated mapping of glacial lakes using multisource remote sensing data and deep convolutional neural network. International Journal of Applied Earth Observation and Geoinformation. 2022;115:103085.
 \end{thebibliography}
 
 \end{document}
