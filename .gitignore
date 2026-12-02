@@ -10,3 +10,4 @@ paper/*.out
 paper/*.fls
 paper/*.fdb_latexmk
 paper/paper.pdf
+paper/arxiv/
