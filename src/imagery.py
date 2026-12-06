@@ -1,4 +1,13 @@
 """Search and load Sentinel-2 L2A imagery from the Planetary Computer STAC API."""
+import logging
+import os
+
+# Retry failed HTTP reads inside GDAL. Without this a throttled or timed-out request is
+# dropped (fail_on_error=False below) and the composite silently loses that scene.
+for _k, _v in {"GDAL_HTTP_MAX_RETRY": "8", "GDAL_HTTP_RETRY_DELAY": "2", "GDAL_HTTP_TIMEOUT": "60",
+               "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif"}.items():
+    os.environ.setdefault(_k, _v)
+
 import numpy as np
 import odc.stac
 import planetary_computer
@@ -14,6 +23,21 @@ def open_catalog():
     # Items are signed right before loading (see load); signed URLs expire after about an
     # hour, and building all training tiles takes longer than that.
     return pystac_client.Client.open(config.STAC_URL)
+
+
+class ReadFailures(logging.Handler):
+    """Counts the 'Ignoring read failure' warnings that odc-stac logs for dropped reads."""
+    def __init__(self):
+        super().__init__(logging.WARNING)
+        self.count = 0
+
+    def emit(self, record):
+        if "read failure" in record.getMessage().lower():
+            self.count += 1
+
+
+READ_FAILURES = ReadFailures()
+logging.getLogger().addHandler(READ_FAILURES)
 
 
 def search(bbox, start, end, max_cloud=config.MAX_SCENE_CLOUD, catalog=None):

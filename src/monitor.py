@@ -23,7 +23,10 @@ from .evaluate import load_model, rgb, unet_predictor
 from .lakes import remove_small, sliding_predict, track
 
 PX_KM2 = (config.RES / 1000) ** 2
-CHUNKS = {"x": 512, "y": 512}  # small blocks: a block holds every scene of the season, so 2048 px ran out of memory
+# A block holds every scene of the season: 2048 px ran out of memory on Kaggle, and 512 px
+# made ~16x more HTTP requests, many of which were throttled and dropped.
+CHUNKS = {"x": 1024, "y": 1024}
+RETRIES = 3
 EVENT_WINDOWS = {
     "2025 flood (8 July)": ("2025-05-01", "2025-08-15"),
     "2026 flood (26 August)": ("2026-07-01", "2026-10-31"),
@@ -44,14 +47,21 @@ def to_lonlat(gbox, rows, cols):
 
 
 def annual(predict, threshold, gbox, out, catalog):
-    masks, coverage = {}, {}
+    masks, coverage, read_failures = {}, {}, {}
     for year in config.MONITOR_YEARS:
         start, end = imagery.season_dates(year)
         items = imagery.search(config.MONITOR_BBOX, start, end, catalog=catalog)
         if not items:
             print(f"{year}: no scenes")
             continue
-        image, clear = imagery.composite(items, gbox, chunks=CHUNKS)
+        for attempt in range(1, RETRIES + 1):
+            before = imagery.READ_FAILURES.count
+            image, clear = imagery.composite(items, gbox, chunks=CHUNKS)
+            failed = imagery.READ_FAILURES.count - before
+            if failed == 0:
+                break
+            print(f"{year}: {failed} failed reads on attempt {attempt}" + ("; retrying" if attempt < RETRIES else ""))
+        read_failures[year] = failed
         if imagery.looks_broken(image):
             print(f"{year}: composite failed the band check {imagery.band_medians(image)}; skipped")
             plt.imsave(out / f"rgb_{year}_rejected.png", rgb(image[:, ::4, ::4]))
@@ -78,7 +88,8 @@ def annual(predict, threshold, gbox, out, catalog):
     totals = pd.DataFrame({"year": years,
                            "lakes": [int((table[y] > 0).sum()) for y in years],
                            "area_km2": [float(table[y].sum()) for y in years],
-                           "observed_share": [coverage[y] for y in years]})
+                           "observed_share": [coverage[y] for y in years],
+                           "failed_reads": [read_failures[y] for y in years]})
     totals.to_csv(out / "totals_by_year.csv", index=False, float_format="%.4f")
     plot_annual(table, totals, years, out)
     return table, totals
@@ -114,6 +125,7 @@ def events(predict, threshold, gbox, out, catalog):
         for date, image, clear in imagery.scenes(items, gbox, min_clear=0.6, chunks=CHUNKS):
             mask, valid = water_mask(predict, image, threshold)
             rows.append({"event": name, "date": date, "clear_share": round(clear, 3),
+                         "failed_reads_so_far": imagery.READ_FAILURES.count,
                          "lake_area_km2": float(mask.sum() * PX_KM2),
                          "lakes": int(_count(mask))})
             (out / "scenes").mkdir(exist_ok=True)
@@ -140,6 +152,8 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model, meta = load_model(args.model, device)
     predict = unet_predictor(model, meta, device)
+    import dask
+    dask.config.set(scheduler="threads", num_workers=4)   # fewer parallel requests to the image server
     gbox = imagery.geobox(imagery.utm_bounds(config.MONITOR_BBOX))
     print(f"monitoring grid {gbox.shape} at {config.RES} m")
     catalog = imagery.open_catalog()
@@ -149,7 +163,9 @@ def main():
     if not args.skip_events:
         events(predict, meta["threshold"], gbox, out, catalog)
     (out / "settings.json").write_text(json.dumps({"bbox": config.MONITOR_BBOX, "years": config.MONITOR_YEARS,
-                                                   "threshold": meta["threshold"]}, indent=2))
+                                                   "threshold": meta["threshold"],
+                                                   "failed_reads_total": imagery.READ_FAILURES.count}, indent=2))
+    print(f"failed reads in total: {imagery.READ_FAILURES.count}")
 
 
 if __name__ == "__main__":
