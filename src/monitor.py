@@ -23,7 +23,7 @@ from .evaluate import load_model, rgb, unet_predictor
 from .lakes import remove_small, sliding_predict, track
 
 PX_KM2 = (config.RES / 1000) ** 2
-CHUNKS = {"x": 2048, "y": 2048}
+CHUNKS = {"x": 512, "y": 512}  # small blocks: a block holds every scene of the season, so 2048 px ran out of memory
 EVENT_WINDOWS = {
     "2025 flood (8 July)": ("2025-05-01", "2025-08-15"),
     "2026 flood (26 August)": ("2026-07-01", "2026-10-31"),
