@@ -20,8 +20,7 @@ from . import config
 
 
 def open_catalog():
-    # Items are signed right before loading (see load); signed URLs expire after about an
-    # hour, and building all training tiles takes longer than that.
+    # Items are not signed here: load() signs every file URL at read time (see load).
     return pystac_client.Client.open(config.STAC_URL)
 
 
@@ -90,9 +89,12 @@ def geobox(utm_bbox):
 
 def load(items, gbox, chunks=None):
     """Stack of all scenes on a grid, one time step per solar day."""
-    items = [planetary_computer.sign(it) for it in items]
+    # Sign each file when it is actually read, not when the lazy stack is built: the SAS
+    # tokens expire, and computing a large composite can outlast them (the reads then fail
+    # with HTTP 403 and, with fail_on_error=False, are silently dropped).
     return odc.stac.load(
         items,
+        patch_url=planetary_computer.sign,
         bands=config.BANDS + ["SCL"],
         geobox=gbox,
         groupby="solar_day",
