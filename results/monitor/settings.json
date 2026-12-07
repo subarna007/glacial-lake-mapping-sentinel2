@@ -16,5 +16,6 @@
     2024,
     2025
   ],
-  "threshold": 0.65
+  "threshold": 0.55,
+  "failed_reads_total": 43064
 }

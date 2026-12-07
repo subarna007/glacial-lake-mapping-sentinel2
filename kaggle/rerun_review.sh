@@ -10,7 +10,7 @@ python -m src.chips --workers 8
 python -m src.train --epochs 40
 python -m src.evaluate
 mkdir -p /kaggle/working/glacial && cp -r results /kaggle/working/glacial/   # keep model and scores even if monitoring fails
-python -m src.monitor || echo "MONITOR_FAILED"
+(python -m src.monitor && python -m src.fig_lende) || echo "MONITOR_FAILED"
 cp -r results /kaggle/working/glacial/
 find /kaggle/working/glacial -name "*.pt" -size +200M -delete || true
 cat results/results.md

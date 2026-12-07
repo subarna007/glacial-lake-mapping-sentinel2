@@ -70,28 +70,28 @@ disappear around the two floods.
 
 ### Held-out test strips
 
-160 test tiles (1,049 km²) with 170 Hi-MAG lakes, in two longitude strips the model never saw.
+160 test tiles (1,049 km²) with 167 Hi-MAG lakes, in two longitude strips the model never saw.
 
 | Method | Threshold | IoU (95% CI) | F1 | Precision | Recall | Lakes found | False lakes per 100 km² |
 |---|---|---|---|---|---|---|---|
-| NDWI | 0.30 | 0.490 (0.414-0.570) | 0.658 | 0.819 | 0.550 | 45.9% | 0.3 |
-| MNDWI | 0.70 | 0.039 (0.015-0.075) | 0.076 | 0.045 | 0.244 | 8.2% | 38.7 |
-| **U-Net (ResNet-34)** | 0.65 | **0.669 (0.582-0.737)** | **0.802** | **0.861** | **0.750** | **70.6%** | 11.5 |
+| NDWI | 0.30 | 0.490 (0.414-0.570) | 0.658 | 0.818 | 0.550 | 46.7% | 0.3 |
+| MNDWI | 0.70 | 0.040 (0.015-0.076) | 0.076 | 0.045 | 0.244 | 8.4% | 38.6 |
+| **U-Net (ResNet-34)** | 0.55 | **0.666 (0.587-0.730)** | **0.799** | **0.871** | **0.739** | **69.5%** | 0.4 |
 
 | Lake size | Lakes | NDWI | MNDWI | U-Net |
 |---|---|---|---|---|
-| 0.0081-0.02 km² | 64 | 39.1% | 3.1% | 51.6% |
-| 0.02-0.1 km² | 77 | 50.6% | 6.5% | 80.5% |
-| ≥ 0.1 km² | 29 | 48.3% | 24.1% | 86.2% |
+| 0.0081-0.02 km² | 63 | 39.7% | 3.2% | 49.2% |
+| 0.02-0.1 km² | 75 | 52.0% | 6.7% | 81.3% |
+| ≥ 0.1 km² | 29 | 48.3% | 24.1% | 82.8% |
 
 - The U-Net beats NDWI on every pixel score and finds about 1.5 times as many lakes. The gain is biggest
   for medium lakes (0.02-0.1 km²), which NDWI misses when they are dark, shadowed or partly frozen.
 - MNDWI fails here: snow and ice look like water to it, and its best threshold sat at the top of the
   search grid.
-- The U-Net makes more false detections (11.5 vs 0.3 per 100 km²). Part of this comes from gaps where
-  every scene was masked as cloud shadow: often these gaps *are* dark lakes, and the network fills them
-  in. Pixel scores ignore gaps; in this first run the lake-level scores did not. The evaluation code now
-  ignores predictions in gaps, so the lake-level numbers above will change slightly on a re-run.
+- False detections are rare once data gaps are excluded (0.4 vs 0.3 per 100 km²). An earlier evaluation counted
+  11.5 per 100 km² for the U-Net, almost all inside gaps where every scene was masked as cloud shadow: often these
+  gaps *are* dark lakes, and the network fills them in. Lakes and predictions inside gaps are now left out, which
+  also dropped three gap-covered test lakes (170 to 167).
 
 ![Lakes found by size](results/fig_recall_by_size.png)
 
@@ -101,21 +101,24 @@ disappear around the two floods.
 
 ![Lende monitoring](results/monitor/fig_lende.png)
 
-- 72-91 lakes per autumn, 18.5-21.0 km² in total (mean 19.7, SD 0.9). No steady trend.
-- Four of the five largest lakes changed by less than 2% between 2017 and 2024, so the model gives
+- 77-97 lakes per autumn, 19.0-21.3 km² in total (mean 20.1, SD 0.9). No steady trend.
+- Four of the five largest lakes changed by less than 1% between 2017 and 2024, so the model gives
   consistent outlines for the same lake from different years' images.
-- **Lake A (28.483 N, 85.735 E) grew every year, from 0.43 to 0.73 km² (+69%).** Lake B (28.642 N,
-  85.490 E) roughly doubled (0.40 to 0.83 km²). Lake C dropped to almost nothing in 2022 and came back,
+- **Lake A (28.483 N, 85.735 E) grew from 0.43 to 0.75 km² (+76%), in six of seven years.** Lake B (28.641 N,
+  85.489 E) roughly doubled (0.43 to 0.84 km²). Lake C dropped to almost nothing in 2022 and came back,
   which is almost certainly ice or snow in that composite, not a real change.
-- The **2025** autumn composite came out with impossible band values (almost no red or green, very
-  high blue) and was excluded. The code now rejects such composites automatically.
+- **2025:** the first run's composite had impossible band values; the code now masks broken reads and
+  rejects such composites. The corrected 2025 composite passes, but fresh snow and ice hide several lakes
+  (41 lakes, 15.2 km²; lakes A and C not mapped), so 2025 is left out of the trends.
+- The image service drops many reads during long runs. `src/monitor.py` retries each year until none
+  fail and records the count in `totals_by_year.csv`; files are signed at read time so tokens do not expire.
 
 ### Around the floods
 
 - **2026:** the last clear scene before the flood was on 12 August and the next on 1 October. For seven
   weeks, including the day of the flood, there was no clear optical image of the valley. The three
-  full-coverage scenes after the flood (1, 21 and 26 October) give 20.3-20.8 km² of lakes, inside the
-  2017-2024 range: no sign that a large lake drained.
+  full-coverage scenes after the flood (1, 21 and 26 October) give 20.8-21.4 km² of lakes, within or just
+  above the 2017-2024 range: no sign that a large lake drained.
 - **2025:** the pre-flood scenes only covered part of the box (the edge of the satellite's swath runs
   through it) and many lakes were still frozen in May and June, so they cannot show whether the source
   lake was visible beforehand.
@@ -176,6 +179,7 @@ python -m src.chips       # Sentinel-2 tiles (needs internet, takes a while)
 python -m src.train       # needs a GPU
 python -m src.evaluate
 python -m src.monitor
+python -m src.fig_lende
 ```
 
 ## References
