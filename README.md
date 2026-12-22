@@ -7,7 +7,7 @@ assessments point to an ice avalanche that dammed the Lende near the border and 
 Both times people downstream had almost no warning, and both floods started in high, remote
 headwaters that are rarely watched.
 
-**Paper:** [Mapping glacial lakes in the central Himalaya with Sentinel-2 (PDF)](paper/Dahal_2026_glacial_lake_mapping.pdf), also on [my website](https://subarna007.github.io/personalwebsite/#glacial).
+**Paper:** [Mapping glacial lakes in the central Himalaya with Sentinel-2 (PDF)](paper/Dahal_2026_glacial_lake_mapping.pdf), also on [my website](https://subarnadahal007.com.np/#glacial).
 
 Sentinel-2 photographs every part of the Himalaya every five days for free. This project asks two questions:
 
